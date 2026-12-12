@@ -19,22 +19,33 @@ jobs:
           path: reshade
           sparse-checkout: include
 
+      - name: Match your ReShade add-on API version (20)
+        shell: pwsh
+        run: |
+          $f = "reshade/include/reshade.hpp"
+          Select-String -Path $f -Pattern "RESHADE_API_VERSION" | ForEach-Object { "BEFORE: " + $_.Line }
+          (Get-Content $f) -replace '(#define\s+RESHADE_API_VERSION\s+)\d+', '${1}20' | Set-Content $f -Encoding utf8
+          Select-String -Path $f -Pattern "RESHADE_API_VERSION" | ForEach-Object { "AFTER: " + $_.Line }
+
+      - name: Locate source (plain or zip)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path src/GoW_Range.cpp)) {
+            $zip = Get-ChildItem -Recurse -Filter "GoW_Range*.zip" | Select-Object -First 1
+            if (-not $zip) { throw "Neither src/GoW_Range.cpp nor a GoW_Range zip found" }
+            Expand-Archive -Path $zip.FullName -DestinationPath project -Force
+            Copy-Item project/src -Destination src -Recurse
+          }
+
       - name: Set up MSVC (x64)
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
 
-      - name: Unpack the project zip
-        shell: pwsh
-        run: |
-          $zip = Get-ChildItem -Recurse -Filter "GoW_Range*.zip" | Select-Object -First 1
-          if (-not $zip) { throw "No GoW_Range zip found in the repo" }
-          Expand-Archive -Path $zip.FullName -DestinationPath project -Force
-
       - name: Compile
         shell: cmd
         run: |
-          cl /nologo /std:c++17 /O2 /EHsc /MT /LD /I reshade\include project\src\GoW_Range.cpp /Fe:GoW_Range.dll /link user32.lib
+          cl /nologo /std:c++17 /O2 /EHsc /MT /LD /I reshade\include src\GoW_Range.cpp /Fe:GoW_Range.dll /link user32.lib
           ren GoW_Range.dll GoW_Range.addon64
 
       - name: Upload add-on

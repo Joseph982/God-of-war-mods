@@ -1,7 +1,7 @@
-name: Build GoW SmartCull
+name: Build GoW_Range add-on
 
 on:
-  workflow_dispatch:      # lets you press "Run workflow" in the Actions tab
+  workflow_dispatch:
   push:
     branches: [ main, master ]
 
@@ -9,25 +9,29 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Get this repo
+        uses: actions/checkout@v4
 
-      # Headers must match ReShade 6.8.0 (add-on API 20). Newer headers make 6.8.0 refuse the add-on.
-      - name: Get ReShade headers v6.8.0
-        run: git clone --branch v6.8.0 --depth 1 https://github.com/crosire/reshade reshade
+      - name: Get ReShade add-on headers
+        uses: actions/checkout@v4
+        with:
+          repository: crosire/reshade
+          path: reshade
+          sparse-checkout: include
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Set up MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
 
-      - name: Build add-on
+      - name: Compile
         shell: cmd
         run: |
-          cl /nologo /LD /O2 /std:c++17 /EHsc /MT /I"reshade\include" GoW_SmartCull.cpp /Fe:GoW_SmartCull.dll || exit /b 1
-          move /Y GoW_SmartCull.dll GoW_SmartCull.addon64 || exit /b 1
+          cl /nologo /std:c++17 /O2 /EHsc /MT /LD /I reshade\include src\GoW_Range.cpp /Fe:GoW_Range.dll /link user32.lib
+          ren GoW_Range.dll GoW_Range.addon64
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload add-on
+        uses: actions/upload-artifact@v4
         with:
-          name: GoW_SmartCull
-          path: GoW_SmartCull.addon64
-          if-no-files-found: error
-          
+          name: GoW_Range
+          path: GoW_Range.addon64
